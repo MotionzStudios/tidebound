@@ -16,8 +16,11 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pillow
       - run: python3 build.py
-      - run: npm install
-      - run: npm install @capacitor/ios@latest
+      - run: |
+          sed -i -E 's#"@capacitor/(android|cli|core|local-notifications)": "latest"#"@capacitor/\1": "8"#' package.json
+          grep capacitor package.json
+          npm install
+      - run: npm install @capacitor/ios@8
       - run: npx cap add ios
       - run: npm install --no-save @capacitor/assets && npx capacitor-assets generate --ios --iconBackgroundColor '#18648e' --splashBackgroundColor '#0b3b63'
       - run: npx cap sync ios
