@@ -1352,7 +1352,7 @@ function gcInit(open, tries) {
   const G = GCP(); if (!G || gcAuthed) return;
   tries = tries || 0; gcPoll = true; gcStatus = "signing in";
   let done = false; const fin = () => { done = true; gcPoll = false; };
-  setTimeout(() => { if (!done) { gcStatus = "no reply from Game Center"; fin(); } }, 9000);
+  setTimeout(() => { if (!done) { let h = ""; try { h = (CAPA().PluginHeaders || []).map(x => x.name).join(",").slice(0, 90); } catch (e) { h = "?"; } gcStatus = "no reply, plugins: " + (h || "none"); fin(); say("Game Center: " + gcStatus); } }, 9000);
   G.signIn().then(r => {
     if (done) return;
     gcAuthed = !!(r && r.authenticated);
