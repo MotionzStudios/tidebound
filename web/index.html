@@ -308,7 +308,7 @@ let tokens = 0, vouchers = 0, duelWins = {}, evOwned = [], evBought = {}, aura =
 let noAds = false, iapDone = [], adGift = "", gemShopOpen = false;
 let gems = 0, guards = 0, respecTok = 0, bonusSp = 0, vaultOpen = false, vaultMsg = "", achCat = 0, guardUsed = false;
 let remindOn = true, rivalWins = {}, rivalCh = {};
-let achOpen = false, achPage = 0, achMsg = "", dailyOpen = false, tutOpen = false, tutStep = 0;
+let wasEarly = null, unlockSaid = false, achOpen = false, achPage = 0, achMsg = "", dailyOpen = false, tutOpen = false, tutStep = 0;
 let mats = {scale: 0, fin: 0, pearl: 0}, workOpen = false, workMsg = "", photoReq = null, jigT = 0, jigCd = 0;
 let look = {coat: 0, hat: 0, hatc: 0, skin: 0, acc: 0}, ownedLook = [];
 let buffs = {}, trophies = [], tWins = 0, eventsOpen = false, tourney = null, tourneyRes = null;
@@ -1340,7 +1340,12 @@ const adsAvailable = () => NATIVE() || TEST_MONEY();
 // ---- Game Center leaderboards (iPhone) ----
 const GC_IDS = {prestige: "tidebound_prestige", coins: "tidebound_coins", fish: "tidebound_biggest_fish"};
 let gcStatus = "off", gcAuthed = false, gcSent = {}, gcLast = 0, gcTried = false;
-const GCP = () => { if (!NATIVE()) return null; let r = PLG("GameCenter"); if (!r) { try { r = CAPA().registerPlugin("GameCenter"); } catch (e) { r = null; } } return r; };
+const GCP = () => {
+  if (!NATIVE()) return null; const c = CAPA(); let r = (c.Plugins && c.Plugins.GameCenter) || null;
+  if (!r && typeof c.registerPlugin === "function") { try { r = c.registerPlugin("GameCenter"); } catch (e) { r = null; } }
+  if (!r && typeof c.nativePromise === "function") { const call = (m, o) => c.nativePromise("GameCenter", m, o || {}); r = {signIn: o => call("signIn", o), submitScore: o => call("submitScore", o), showLeaderboards: o => call("showLeaderboards", o)}; }
+  return r;
+};
 function gcErr(e) { return String((e && (e.message || e.code)) || e).slice(0, 80); }
 function gcInit() {
   const G = GCP(); if (!G || gcStatus === "signing in" || gcAuthed) return;
@@ -1373,7 +1378,7 @@ function gcShow() {
   const G = GCP();
   if (!G) {
     const c = CAPA(); let pl = "?"; try { pl = c && c.getPlatform ? c.getPlatform() : "none"; } catch (e) {}
-    let rp = "-"; try { rp = c && typeof c.registerPlugin === "function" ? (c.registerPlugin("GameCenter") ? "ok" : "null") : "nofn"; } catch (e) { rp = "err " + gcErr(e); }
+    let rp = "-"; try { rp = (c && typeof c.nativePromise === "function" ? "np" : "nonp") + (c && c.Plugins ? "+pl" : "+nopl"); } catch (e) { rp = "err " + gcErr(e); }
     say(NATIVE() ? "Game Center plugin missing (" + rp + ")" : "Leaderboards are in the iPhone app [" + pl + "]"); return;
   }
   if (!gcAuthed) { gcInit(); say("Sign in to Game Center, then tap Ranks again. " + gcStatus); return; }
@@ -2634,25 +2639,28 @@ function draw0() {
   drawToast(state === REEL ? H * 0.34 : H * 0.215);
   if (state === IDLE || state === WAIT || state === RESULT) {
     const mw = 78 * u, mh = 22 * u, mx = 20 * u, my = 64 * u;
+    const full = stats.catches >= 5; if (wasEarly === null) wasEarly = !full;
+    if (wasEarly && full && !unlockSaid) { unlockSaid = true; say("Unlocked: Home, Skills, Awards, Camp and Ranks!"); }
+    if (!full) { txt("Goal: catch 5 fish  (" + stats.catches + " / 5)", mx, 108 * u, 13, "#0e2a3f", "left", 800); }
     ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(mx, my, mw, mh, mh / 2); ctx.stroke();
     txt(muted ? "Sound off" : "Sound on", mx + mw / 2, my + mh / 2 + 1, 11, ink2, "center", 700, mw - 8 * u);
     hits.push({x: mx, y: my, w: mw, h: mh, fn: () => { muted = !muted; save(); }});
     const hw = 56 * u, hx = mx + mw + 8 * u;
-    ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(hx, my, hw, mh, mh / 2); ctx.stroke();
+    if (full) { ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(hx, my, hw, mh, mh / 2); ctx.stroke();
     txt("Home", hx + hw / 2, my + mh / 2 + 1, 11, ink2, "center", 700, hw - 8 * u);
-    hits.push({x: hx, y: my, w: hw, h: mh, fn: () => { homeOpen = true; homeTab = "tank"; homeSel = -1; homeMsg = ""; }});
+    hits.push({x: hx, y: my, w: hw, h: mh, fn: () => { homeOpen = true; homeTab = "tank"; homeSel = -1; homeMsg = ""; }}); }
     const sx = hx + hw + 8 * u, sw = 56 * u;
-    ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(sx, my, sw, mh, mh / 2); ctx.stroke();
+    if (full) { ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(sx, my, sw, mh, mh / 2); ctx.stroke();
     txt("Skills", sx + sw / 2, my + mh / 2 + 1, 11, ink2, "center", 700, sw - 8 * u);
-    hits.push({x: sx, y: my, w: sw, h: mh, fn: () => { skillsOpen = true; skillMsg = ""; }});
-    { const gx = 20 * u, gy = 96 * u, gw = 72 * u, gh = 22 * u;
+    hits.push({x: sx, y: my, w: sw, h: mh, fn: () => { skillsOpen = true; skillMsg = ""; }}); }
+    if (full) { const gx = 20 * u, gy = 96 * u, gw = 72 * u, gh = 22 * u;
       ctx.fillStyle = "rgba(8,30,50,0.55)"; rrect(gx, gy, gw, gh, gh / 2); ctx.fill(); drawGem(gx + 14 * u, gy + gh / 2, 6 * u); txt(String(gems), gx + 26 * u, gy + gh / 2 + 1, 13, "#7ae8ff", "left", 800);
       hits.push({x: gx, y: gy, w: gw, h: gh, fn: () => { vaultOpen = true; vaultMsg = ""; }}); }
     const ax2 = sx + sw + 8 * u, aw2 = 60 * u;
-    ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(ax2, my, aw2, mh, mh / 2); ctx.stroke();
+    if (full) { ctx.strokeStyle = ink2; ctx.lineWidth = 1.5; rrect(ax2, my, aw2, mh, mh / 2); ctx.stroke();
     txt("Awards", ax2 + aw2 / 2, my + mh / 2 + 1, 11, ink2, "center", 700, aw2 - 8 * u);
-    hits.push({x: ax2, y: my, w: aw2, h: mh, fn: () => { achOpen = true; achMsg = ""; }});
-    { const cx3 = 98 * u, cw3 = 64 * u, cy3 = 96 * u;
+    hits.push({x: ax2, y: my, w: aw2, h: mh, fn: () => { achOpen = true; achMsg = ""; }}); }
+    if (full) { const cx3 = 98 * u, cw3 = 64 * u, cy3 = 96 * u;
       ctx.fillStyle = "rgba(8,30,50,0.55)"; rrect(cx3, cy3, cw3, mh, mh / 2); ctx.fill();
       txt(prestige ? "Camp P" + prestige : "Camp", cx3 + cw3 / 2, cy3 + mh / 2 + 1, 11, "#e6f1ff", "center", 700, cw3 - 8 * u);
       hits.push({x: cx3, y: cy3, w: cw3, h: mh, fn: () => { campOpen = true; campMsg = ""; }});
@@ -2661,17 +2669,17 @@ function draw0() {
       ctx.fillStyle = "rgba(8,30,50,0.55)"; rrect(lx, ly, lw, mh, mh / 2); ctx.fill();
       ctx.font = "700 " + Math.round(11 * u) + "px " + FONT; ctx.fillStyle = "#e6f1ff"; ctx.textAlign = "center"; ctx.fillText(lang.toUpperCase(), lx + lw / 2, ly + mh / 2 + 1);
       hits.push({x: lx, y: ly, w: lw, h: mh, fn: () => { langOpen = true; }}); }
-    { const rx = 304 * u, rw = 52 * u, ry = 96 * u;
+    if (full) { const rx = 304 * u, rw = 52 * u, ry = 96 * u;
       ctx.fillStyle = "rgba(8,30,50,0.55)"; rrect(rx, ry, rw, mh, mh / 2); ctx.fill();
       txt("Ranks", rx + rw / 2, ry + mh / 2 + 1, 11, "#ffd166", "center", 700, rw - 8 * u);
       hits.push({x: rx, y: ry, w: rw, h: mh, fn: () => { gcShow(); }}); }
-    { const qx = 168 * u, qw = 84 * u, qy = 96 * u;
+    if (full) { const qx = 168 * u, qw = 84 * u, qy = 96 * u;
       ctx.fillStyle = "rgba(8,30,50,0.55)"; rrect(qx, qy, qw, mh, mh / 2); ctx.fill();
       txt("Aquarium " + home.fish.length + "/" + homeSlots(), qx + qw / 2, qy + mh / 2 + 1, 11, "#e6f1ff", "center", 700, qw - 8 * u);
       hits.push({x: qx, y: qy, w: qw, h: mh, fn: () => { homeOpen = true; homeTab = "list"; swapIn = false; homeSel = -1; homeMsg = ""; }}); }
-    if (achReady() > 0) { ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(ax2 + aw2 - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
-    if (skFree() > 0) { ctx.fillStyle = "#06d6a0"; ctx.beginPath(); ctx.arc(sx + sw - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
-    if (home.stored >= 20) { ctx.fillStyle = "#ef476f"; ctx.beginPath(); ctx.arc(hx + hw - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
+    if (full && achReady() > 0) { ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(ax2 + aw2 - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
+    if (full && skFree() > 0) { ctx.fillStyle = "#06d6a0"; ctx.beginPath(); ctx.arc(sx + sw - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
+    if (full && home.stored >= 20) { ctx.fillStyle = "#ef476f"; ctx.beginPath(); ctx.arc(hx + hw - 3 * u, my + 2 * u, 5 * u, 0, Math.PI * 2); ctx.fill(); }
   }
   if (state !== REEL && state !== BITE) {
     txt(GEAR.rod[eq.rod].name + "  /  " + GEAR.line[eq.line].name + "  /  " + GEAR.lure[eq.lure].name, 20 * u, 54 * u, 12, ink2, "left", 700);
@@ -2685,7 +2693,8 @@ function draw0() {
       ["Shop",   () => { shopOpen = true; shopMsg = "Tap an item to buy or equip it"; }, "#ffd166"],
       ["Events", () => { eventsOpen = true; eventsMsg = ""; }, "#ffb4a2"],
     ];
-    const bw = 58 * u, bh = 38 * u, by = H - 50 * u, g2 = 4 * u, x0 = (W - (6 * bw + 5 * g2)) / 2;
+    if (stats.catches < 5) { btns.splice(5, 1); btns.splice(3, 1); }
+    const bw = 58 * u, bh = 38 * u, by = H - 50 * u, g2 = 4 * u, x0 = (W - (btns.length * bw + (btns.length - 1) * g2)) / 2;
     btns.forEach(([lab, fn, col], i) => {
       const bx = x0 + i * (bw + g2);
       ctx.fillStyle = "rgba(0,0,0,0.35)"; rrect(bx, by + 3 * u, bw, bh, bh / 2); ctx.fill();
@@ -3556,7 +3565,7 @@ function lerpCol(a, b, k) {
 cv.addEventListener("pointerdown", e => {
   e.preventDefault();
   audioInit();
-  if (title) { title = false; SFX.click(); if (!seenTut) { tutOpen = true; tutStep = 0; } else if (dailyReady()) dailyOpen = true; else say("Cast near a fish shadow for faster bites"); return; }
+  if (title) { title = false; SFX.click(); if (!seenTut) { seenTut = true; save(); say("Tap the water near a fish shadow to cast"); } else if (dailyReady() && stats.catches > 0) dailyOpen = true; else say("Cast near a fish shadow for faster bites"); return; }
   const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   for (const h of hits) if (x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h) { SFX.click(); h.fn(); return; }
   if (!shopOpen && !mapsOpen && !questsOpen && !bookOpen && !journalOpen && !homeOpen && !langOpen && !skillsOpen && !eventsOpen && !tourneyRes && !workOpen && !achOpen && !dailyOpen && !tutOpen && !rivalsOpen && !vaultOpen && !gemShopOpen && !evShopOpen && !campOpen) { ptr.x = x; ptr.y = y; press(); }
