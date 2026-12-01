@@ -32,6 +32,7 @@ jobs:
           SB=$(find ios/App/App -name Main.storyboard | head -1); echo "Storyboard: $SB"
           sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="MyViewController" customModule="App"/' "$SB"
           grep -c MyViewController "$SB" || echo "WARNING: storyboard not patched"
+          node -e "const fs=require('fs'),f='ios/App/App/capacitor.config.json';let c={};try{c=JSON.parse(fs.readFileSync(f))}catch(e){console.log('no config',e.message)};c.packageClassList=c.packageClassList||[];if(!c.packageClassList.includes('GameCenterPlugin'))c.packageClassList.push('GameCenterPlugin');fs.writeFileSync(f,JSON.stringify(c,null,2));console.log('packageClassList',c.packageClassList)"
           grep -n "CODE_SIGN_ENTITLEMENTS" ios/App/App.xcodeproj/project.pbxproj | head -3
       - name: Portrait only, version numbers, encryption flag
         run: |
