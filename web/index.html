@@ -1347,14 +1347,20 @@ const GCP = () => {
   return r;
 };
 function gcErr(e) { return String((e && (e.message || e.code)) || e).slice(0, 80); }
-function gcInit() {
-  const G = GCP(); if (!G || gcStatus === "signing in" || gcAuthed) return;
-  gcStatus = "signing in";
+let gcPoll = false;
+function gcInit(open, tries) {
+  const G = GCP(); if (!G || gcAuthed) return;
+  tries = tries || 0; gcPoll = true; gcStatus = "signing in";
+  let done = false; const fin = () => { done = true; gcPoll = false; };
+  setTimeout(() => { if (!done) { gcStatus = "no reply from Game Center"; fin(); } }, 9000);
   G.signIn().then(r => {
+    if (done) return;
     gcAuthed = !!(r && r.authenticated);
-    gcStatus = gcAuthed ? "ready" : "not signed in" + (r && r.error ? " (" + String(r.error).slice(0, 50) + ")" : "");
-    if (gcAuthed) gcSubmit(true);
-  }).catch(e => { gcStatus = "error: " + gcErr(e); });
+    gcStatus = gcAuthed ? "ready" : "not signed in" + (r && r.error ? " (" + String(r.error).slice(0, 60) + ")" : "");
+    if (gcAuthed) { fin(); gcSubmit(true); if (open) G.showLeaderboards().catch(e => { say("Leaderboards unavailable: " + gcErr(e)); }); }
+    else if (open && tries < 5) { done = true; setTimeout(() => gcInit(true, tries + 1), 1500); }
+    else fin();
+  }).catch(e => { if (done) return; gcStatus = "error: " + gcErr(e); fin(); });
 }
 function gcScores() {
   const o = {};
@@ -1381,7 +1387,7 @@ function gcShow() {
     let rp = "-"; try { rp = (c && typeof c.nativePromise === "function" ? "np" : "nonp") + (c && c.Plugins ? "+pl" : "+nopl"); } catch (e) { rp = "err " + gcErr(e); }
     say(NATIVE() ? "Game Center plugin missing (" + rp + ")" : "Leaderboards are in the iPhone app [" + pl + "]"); return;
   }
-  if (!gcAuthed) { gcInit(); say("Sign in to Game Center, then tap Ranks again. " + gcStatus); return; }
+  if (!gcAuthed) { if (!gcPoll) { gcInit(true); say("Connecting to Game Center..."); } else say("Game Center: " + gcStatus); return; }
   gcSubmit(true);
   G.showLeaderboards().catch(e => { say("Leaderboards unavailable: " + gcErr(e)); });
 }
