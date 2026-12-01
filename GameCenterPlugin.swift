@@ -10,28 +10,31 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin, GKGameCenterControll
         CAPPluginMethod(name: "submitScore", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "showLeaderboards", returnType: CAPPluginReturnPromise)
     ]
-    private var authStarted = false
+    private var handlerSet = false
+    private var lastError = ""
 
-    @objc func signIn(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            let player = GKLocalPlayer.local
-            if player.isAuthenticated { call.resolve(["authenticated": true]); return }
-            var answered = false
-            player.authenticateHandler = { [weak self] vc, error in
+    private func ensureHandler() {
+        if handlerSet { return }
+        handlerSet = true
+        GKLocalPlayer.local.authenticateHandler = { [weak self] vc, error in
+            DispatchQueue.main.async {
                 if let vc = vc {
                     self?.bridge?.viewController?.present(vc, animated: true)
                     return
                 }
-                if answered { return }
-                if player.isAuthenticated {
-                    answered = true
-                    call.resolve(["authenticated": true])
-                } else {
-                    answered = true
-                    call.resolve(["authenticated": false, "error": error?.localizedDescription ?? "not signed in"])
-                }
+                self?.lastError = error?.localizedDescription ?? ""
             }
-            self.authStarted = true
+        }
+    }
+
+    public override func load() {
+        DispatchQueue.main.async { self.ensureHandler() }
+    }
+
+    @objc func signIn(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            self.ensureHandler()
+            call.resolve(["authenticated": GKLocalPlayer.local.isAuthenticated, "error": self.lastError])
         }
     }
 
