@@ -11,16 +11,29 @@ jobs:
           ls /Applications | grep -i xcode
           X=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1); echo "Using $X"; sudo xcode-select -s "$X"; xcodebuild -version
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 24 }
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pillow
       - run: python3 build.py
-      - run: npm install
-      - run: npm install @capacitor/ios@latest
+      - run: |
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));for(const k of ['@capacitor/android','@capacitor/cli','@capacitor/core','@capacitor/local-notifications'])p.dependencies[k]='8';fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          grep capacitor package.json
+          npm install
+      - run: npm install @capacitor/ios@8
       - run: npx cap add ios
       - run: npm install --no-save @capacitor/assets && npx capacitor-assets generate --ios --iconBackgroundColor '#18648e' --splashBackgroundColor '#0b3b63'
       - run: npx cap sync ios
+      - name: Game Center (native plugin, entitlement, project wiring)
+        run: |
+          cp GameCenterPlugin.swift MyViewController.swift App.entitlements ios/App/App/
+          sudo gem install xcodeproj --no-document || true
+          ruby add_native.rb
+          SB=$(find ios/App/App -name Main.storyboard | head -1); echo "Storyboard: $SB"
+          sed -i '' 's/customClass="CAPBridgeViewController" customModule="Capacitor"/customClass="MyViewController" customModule="App"/' "$SB"
+          grep -c MyViewController "$SB" || echo "WARNING: storyboard not patched"
+          node -e "const fs=require('fs'),f='ios/App/App/capacitor.config.json';let c={};try{c=JSON.parse(fs.readFileSync(f))}catch(e){console.log('no config',e.message)};c.packageClassList=c.packageClassList||[];if(!c.packageClassList.includes('GameCenterPlugin'))c.packageClassList.push('GameCenterPlugin');fs.writeFileSync(f,JSON.stringify(c,null,2));console.log('packageClassList',c.packageClassList)"
+          grep -n "CODE_SIGN_ENTITLEMENTS" ios/App/App.xcodeproj/project.pbxproj | head -3
       - name: Portrait only, version numbers, encryption flag
         run: |
           P=ios/App/App/Info.plist
@@ -29,7 +42,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" $P
           /usr/libexec/PlistBuddy -c "Delete :UISupportedInterfaceOrientations~ipad" $P || true
           /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P || true
-          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/; s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = 1.1.0;/" ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = ${{ github.run_number }};/; s/MARKETING_VERSION = [0-9.]*;/MARKETING_VERSION = 1.2.0;/" ios/App/App.xcodeproj/project.pbxproj
           sed -i '' 's/TARGETED_DEVICE_FAMILY = "1,2";/TARGETED_DEVICE_FAMILY = 1;/' ios/App/App.xcodeproj/project.pbxproj
       - name: Clean IDs (first word only)
         env:
@@ -66,6 +79,8 @@ jobs:
         run: |
           APP=$(find $RUNNER_TEMP/App.xcarchive/Products/Applications -maxdepth 1 -name "*.app" | head -1)
           echo "App: $APP"
+          codesign --force --sign - --entitlements ios/App/App/App.entitlements "$APP" || echo "adhoc sign with entitlements failed"
+          codesign -d --entitlements :- "$APP" 2>&1 | head -12 || true
           for F in "$APP"/Frameworks/*.framework; do
             [ -d "$F" ] || continue
             echo "Unsigning $F"
