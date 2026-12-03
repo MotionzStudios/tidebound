@@ -17,7 +17,7 @@ jobs:
       - run: pip install pillow
       - run: python3 build.py
       - run: |
-          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));for(const k of ['@capacitor/android','@capacitor/cli','@capacitor/core','@capacitor/local-notifications'])p.dependencies[k]='8';fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
+          node -e "const fs=require('fs'),p=JSON.parse(fs.readFileSync('package.json'));for(const k of ['@capacitor/android','@capacitor/cli','@capacitor/core','@capacitor/local-notifications','@capacitor-community/admob'])p.dependencies[k]='8';fs.writeFileSync('package.json',JSON.stringify(p,null,2))"
           grep capacitor package.json
           npm install
       - run: npm install @capacitor/ios@8
