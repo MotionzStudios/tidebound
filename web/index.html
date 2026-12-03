@@ -1703,14 +1703,17 @@ function renderPhoto() {
   ctx.fillStyle = gl; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = "rgba(255,255,255,0.25)"; ctx.lineWidth = 2 * u;
   for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(hsh(i, 3.1) * W, H * 0.34 + hsh(i, 5.2) * H * 0.6, (4 + hsh(i, 2.2) * 8) * u, 0, Math.PI * 2); ctx.stroke(); }
-  drawFish(W / 2, H * 0.42, 2.3 * u, p.color, -0.12, p.name);
+  drawFish(W / 2, H * 0.42, 2.3 * u / Math.max(1, ((ART[p.name] && ART[p.name].L) || 1) * 0.85), p.color, -0.12, p.name);
   drawAngler(W * 0.80, H * 0.97, 1.5);
   ctx.fillStyle = "rgba(255,255,255,0.94)"; rrect(W * 0.07, H * 0.64, W * 0.86, H * 0.17, 18 * u); ctx.fill();
   txt(p.name, W / 2, H * 0.64 + 34 * u, 28, "#0e2a3f", "center", 800);
   txt(p.w.toFixed(2) + " kg   -   " + p.rarity, W / 2, H * 0.64 + 66 * u, 16, "#3a5a74", "center", 700);
   txt(mp.name + "   " + new Date().toLocaleDateString(), W / 2, H * 0.64 + 90 * u, 12, "#6b8aa0", "center", 600);
   txt("TIDEBOUND", W / 2, 34 * u, 20, "#ffffff", "center", 800);
-  if (p.shiny) txt("SHINY", W / 2, 66 * u, 22, "#ffd166", "center", 800);
+  txt("Free on the App Store", W / 2, 56 * u, 12, "#d6ecf7", "center", 700);
+  if (p.shiny) txt("SHINY", W / 2, 88 * u, 22, "#ffd166", "center", 800);
+  txt("Can you beat this catch?", W * 0.07, H * 0.865, 15, "#ffffff", "left", 800);
+  txt("Search: Tidebound Fishing Quest", W * 0.07, H * 0.895, 12, "#ffd166", "left", 700);
   ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 14 * u; ctx.strokeRect(0, 0, W, H);
   ctx.restore();
   showPhoto(cv.toDataURL("image/png"), p);
@@ -1726,7 +1729,7 @@ function showPhoto(url, p) {
     photoEl.querySelector("#phshare").onclick = async () => {
       try {
         const blob = await (await fetch(photoEl.querySelector("#phimg").src)).blob(), file = new File([blob], "tidebound-catch.png", {type: "image/png"});
-        if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: "My Tidebound catch"});
+        if (navigator.canShare && navigator.canShare({files: [file]})) await navigator.share({files: [file], title: "My Tidebound catch", text: "Can you beat this catch? Tidebound: Fishing Quest, free on the App Store."});
         else photoEl.querySelector("#phnote").textContent = "Sharing is not available here. Long-press the photo to save it.";
       } catch (e) {}
     };
@@ -2638,8 +2641,8 @@ function draw0() {
   if (homeOpen) { drawHome(); return; }
   if (state !== REEL) {
     txt(period + "  /  " + weather, W - 20 * u, 54 * u, 12, ink2, "right", 700);
-    txt(MAPS[mapIdx].name, W - 20 * u, 72 * u, 12, ink2, "right", 700);
-    if (!tourney) txt("Event: " + curEvent()[0], W - 20 * u, 90 * u, 11, "#d6409f", "right", 800);
+    txt(MAPS[mapIdx].name, W - 20 * u, 132 * u, 12, ink2, "right", 700);
+    if (!tourney) txt("Event: " + curEvent()[0], W - 20 * u, 149 * u, 11, "#d6409f", "right", 800);
   }
   drawTourneyHud(); if (state !== REEL) drawBuffs();
   drawToast(state === REEL ? H * 0.34 : H * 0.215);
@@ -3547,9 +3550,9 @@ function drawBook() {
   pool.forEach(f => {
     const got = best[f.name];
     drawFish(46 * u, y, 0.34 * u, got ? f.color : "#1b3a55", 0, f.name, !got);
-    txt(got ? f.name : "???", 80 * u, y, 16, got ? "#ffffff" : "#6f8ea5", "left", 700);
+    txt(got ? f.name : "???", 80 * u, y, f.name.length > 13 ? 14 : 16, got ? "#ffffff" : "#6f8ea5", "left", 700);
     const a = ACT[f.name];
-    if (got && a) txt([...(a.t || []), ...(a.w || [])].join(", "), 214 * u, y, 11, "#8fb0c6", "left", 600);
+    if (got && a) { const hs = [...(a.t || []), ...(a.w || [])].join(", "); txt(hs, 226 * u, y, hs.length > 14 ? 10 : 11, "#8fb0c6", "left", 600); }
     txt(got ? got.toFixed(2) + " kg" : (f.event ? MONTHS[f.event - 1] : f.rarity), W - 20 * u, y, 14, got ? RARITY_COL[f.rarity] : "#6f8ea5", "right", 700);
     if (got && !bookSel) hits.push({x: 0, y: y - 18 * u, w: W, h: 36 * u, fn: () => { bookSel = f; }});
     y += 36 * u;
