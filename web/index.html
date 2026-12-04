@@ -206,6 +206,23 @@ const SEASON = [  // [event name, fish, colour, art base]
 const EVSET = new Set(SEASON.map(e => e[1]));
 const curMonth = () => window.__month || (new Date().getMonth() + 1);
 const curEvent = () => SEASON[curMonth() - 1];
+const isXmas = () => curMonth() === 12;
+function drawXmas(hz) {
+  const cols = ["#ff4d5a", "#ffd166", "#4ade80", "#60a5fa"];
+  ctx.lineWidth = 1.6 * u; ctx.strokeStyle = "rgba(20,40,30,0.7)"; ctx.beginPath();
+  const n = 9, sw = W / n;
+  for (let i = 0; i < n; i++) { const x0 = i * sw, x1 = x0 + sw; ctx.moveTo(x0, hz - 4 * u); ctx.quadraticCurveTo((x0 + x1) / 2, hz + 20 * u, x1, hz - 4 * u); }
+  ctx.stroke();
+  for (let i = 0; i < n; i++) for (let k = 1; k <= 3; k++) {
+    const f = k / 4, x0 = i * sw, x = x0 + sw * f, y = hz - 4 * u + 2 * f * (1 - f) * 24 * u, on = 0.6 + 0.4 * Math.sin(t * 3 + i * 2 + k * 1.3), c = cols[(i * 3 + k) % 4];
+    ctx.fillStyle = hexA(c, 0.25 * on); ctx.beginPath(); ctx.arc(x, y + 4 * u, 8 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hexA(c, 0.55 + 0.45 * on); ctx.beginPath(); ctx.arc(x, y + 4 * u, 3.2 * u, 0, Math.PI * 2); ctx.fill();
+  }
+}
+function drawXmasSnow() {
+  ctx.fillStyle = "rgba(255,255,255,0.85)";
+  for (let i = 0; i < 46; i++) { const sx = (hsh(i, 5.5) * W + Math.sin(t * 0.8 + i) * 14 * u + W) % W, sy = (t * (16 + hsh(i, 1.9) * 24) + hsh(i, 8.3) * H) % H; ctx.beginPath(); ctx.arc(sx, sy, (1 + hsh(i, 3.3) * 1.8) * u, 0, Math.PI * 2); ctx.fill(); }
+}
 function eventDaysLeft() { const d = new Date(); return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate() + 1; }
 const foundCore = () => FISH.filter(f => !f.event && best[f.name]).length;
 const CORE_N = FISH.filter(f => !f.event).length;
@@ -422,6 +439,12 @@ function drawTitle() {
   drawFish(W / 2 + Math.sin(t * 1.5) * 40 * u, H * 0.30 + Math.sin(t * 3) * 6 * u, 1.6 * u, "#ffb703", Math.sin(t * 1.5 + 1.6) * 0.15, "Golden Koi");
   txt("TIDEBOUND", W / 2, H * 0.44, 54, "#ffffff", "center", 800);
   txt("Cast. Hook. Reel.", W / 2, H * 0.44 + 46 * u, 20, "#cfe8f5", "center", 700);
+  if (isXmas()) {
+    drawXmasSnow();
+    ctx.fillStyle = "#e63946"; ctx.beginPath(); ctx.moveTo(W / 2 + 70 * u, H * 0.44 - 46 * u); ctx.quadraticCurveTo(W / 2 + 100 * u, H * 0.44 - 92 * u, W / 2 + 132 * u, H * 0.44 - 56 * u); ctx.quadraticCurveTo(W / 2 + 118 * u, H * 0.44 - 52 * u, W / 2 + 112 * u, H * 0.44 - 40 * u); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#ffffff"; rrect(W / 2 + 62 * u, H * 0.44 - 48 * u, 56 * u, 12 * u, 6 * u); ctx.fill(); ctx.beginPath(); ctx.arc(W / 2 + 132 * u, H * 0.44 - 54 * u, 7 * u, 0, Math.PI * 2); ctx.fill();
+    txt("Merry Christmas! Winterfest is on", W / 2, H * 0.44 + 66 * u, 15, "#ff8f9a", "center", 800);
+  }
   if (xp > 0 || coins > 0) txt("Welcome back. Level " + level() + ", " + coins + " coins", W / 2, H * 0.44 + 84 * u, 15, "#ffd166", "center", 700);
   if (home.stored >= 1) txt("Your aquarium earned " + Math.floor(home.stored) + " coins", W / 2, H * 0.44 + 108 * u, 14, "#9be7b0", "center", 700);
   ctx.save(); ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
@@ -2450,6 +2473,7 @@ function draw0() {
   ctx.fillStyle = "rgba(" + tn.slice(0, 3).map(Math.round).join(",") + "," + tn[3].toFixed(3) + ")"; ctx.fillRect(-30, -30, W + 60, H + 60);
   if (cloudK > 0.02) { ctx.fillStyle = "rgba(40,55,70," + (0.08 * cloudK + 0.10 * rainK).toFixed(3) + ")"; ctx.fillRect(-30, -30, W + 60, H + 60); }
   ink = dark ? "#e6f1ff" : "#0e2a3f"; ink2 = dark ? "#9bb8d1" : "#2c5671";
+  if (isXmas()) { drawXmas(hz); if (mapIdx !== 5) drawXmasSnow(); }
   if (tn[3] > 0.25) {
     const sa = Math.min(1, (tn[3] - 0.25) / 0.3) * (1 - cloudK);
     for (let i = 0; i < 46; i++) {
