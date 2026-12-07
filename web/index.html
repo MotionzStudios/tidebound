@@ -318,7 +318,7 @@ let coins = 0, best = {};
 let owned = {rod: [0], line: [0], lure: [0], finder: [0]}, eq = {rod: 0, line: 0, lure: 0, finder: 0};
 let mapIdx = 0, mapsUnlocked = [0];
 let xp = 0, quests = [], qday = "", muted = false, story = {pages: [], done: false}, qstart = 0, qcheck = 5;
-let stats = {catches: 0, snaps: 0, earned: 0, big: 0, shiny: 0, tours: 0}, ach = {}, streak = {last: "", n: 0}, vibOn = true, seenTut = false;
+let stats = {catches: 0, snaps: 0, earned: 0, big: 0, shiny: 0, tours: 0}, ach = {}, streak = {last: "", n: 0, run: 0}, vibOn = true, seenTut = false;
 const PETS_IDS = ["cat", "pelican", "otter", "crab", "turtle", "dragon"];
 let counts = {}, setDone = {}, bookSel = null, workTab = 0, campOpen = false, campTab = 0, campMsg = "", wk = {id: -1, prog: {}, claimed: {}, defs: []}, pets = {}, petAct = "", boat = 0, hulls = [0], hull = 0, prestige = 0;
 let tokens = 0, vouchers = 0, duelWins = {}, evOwned = [], evBought = {}, aura = -1, evShopOpen = false, evMsg = "";
@@ -342,7 +342,7 @@ try {
   tWins = Math.max(0, Math.floor(+s.tWins) || 0);
   if (s.stats && typeof s.stats === "object") for (const k in stats) stats[k] = Math.max(0, +s.stats[k] || 0);
   if (s.ach && typeof s.ach === "object") for (const k in s.ach) if (s.ach[k] === true) ach[k] = true;
-  if (s.streak && typeof s.streak === "object") streak = {last: String(s.streak.last || ""), n: Math.max(0, Math.min(7, Math.floor(+s.streak.n) || 0))};
+  if (s.streak && typeof s.streak === "object") streak = {last: String(s.streak.last || ""), n: Math.max(0, Math.min(7, Math.floor(+s.streak.n) || 0)), run: Math.max(0, Math.min(9999, Math.floor(+s.streak.run) || Math.floor(+s.streak.n) || 0))};
   if (s.rivalWins && typeof s.rivalWins === "object") for (const k in s.rivalWins) rivalWins[k] = Math.max(0, Math.floor(+s.rivalWins[k]) || 0);
   if (s.rivalCh && typeof s.rivalCh === "object") for (const k in s.rivalCh) rivalCh[k] = Math.max(0, Math.min(3, Math.floor(+s.rivalCh[k]) || 0));
   gems = Math.max(0, Math.floor(+s.gems) || 0); guards = Math.max(0, Math.floor(+s.guards) || 0); respecTok = Math.max(0, Math.floor(+s.respecTok) || 0); bonusSp = Math.max(0, Math.min(10, Math.floor(+s.bonusSp) || 0));
@@ -445,6 +445,7 @@ function drawTitle() {
     ctx.fillStyle = "#ffffff"; rrect(W / 2 + 62 * u, H * 0.44 - 48 * u, 56 * u, 12 * u, 6 * u); ctx.fill(); ctx.beginPath(); ctx.arc(W / 2 + 132 * u, H * 0.44 - 54 * u, 7 * u, 0, Math.PI * 2); ctx.fill();
     txt("Merry Christmas! Winterfest is on", W / 2, H * 0.44 + 66 * u, 15, "#ff8f9a", "center", 800);
   }
+  if (streakRun() > 1) { drawFlame(W / 2 - 58 * u, H * 0.44 + 126 * u, 0.9 * u); txt(streakRun() + " day streak", W / 2 + 6 * u, H * 0.44 + 127 * u, 14, "#ffb36b", "center", 800); }
   if (xp > 0 || coins > 0) txt("Welcome back. Level " + level() + ", " + coins + " coins", W / 2, H * 0.44 + 84 * u, 15, "#ffd166", "center", 700);
   if (home.stored >= 1) txt("Your aquarium earned " + Math.floor(home.stored) + " coins", W / 2, H * 0.44 + 108 * u, 14, "#9be7b0", "center", 700);
   ctx.save(); ctx.globalAlpha = 0.65 + 0.35 * Math.sin(t * 4);
@@ -1287,7 +1288,7 @@ function drawAch() {
     if (ok && !got) hits.push({x: m, y, w, h, fn: () => achClaim(a)});
   });
   const by = H - 78 * u, bh = 32 * u, bw = (w - 16 * u) / 3;
-  [["Reminders: " + (remindOn ? "on" : "off"), m, async () => { remindOn = !remindOn; save(); if (remindOn) { const ok = await scheduleReminders(true); achMsg = LN() ? (ok ? "Reminders set" : "Allow notifications to get reminders") : "Reminders work in the installed app"; } else { const ln = LN(); if (ln) try { await ln.cancel({notifications: [{id: 101}, {id: 102}, {id: 103}, {id: 104}]}); } catch (e) {} } }],
+  [["Reminders: " + (remindOn ? "on" : "off"), m, async () => { remindOn = !remindOn; save(); if (remindOn) { const ok = await scheduleReminders(true); achMsg = LN() ? (ok ? "Reminders set" : "Allow notifications to get reminders") : "Reminders work in the installed app"; } else { const ln = LN(); if (ln) try { await ln.cancel({notifications: [{id: 101}, {id: 102}, {id: 103}, {id: 104}, {id: 105}]}); } catch (e) {} } }],
    ["Vibration: " + (vibOn ? "on" : "off"), m + bw + 8 * u, () => { vibOn = !vibOn; if (vibOn) vib("catch"); save(); }],
    ["How to play", m + 2 * (bw + 8 * u), () => { achOpen = false; tutOpen = true; tutStep = 0; }]].forEach(q => {
     ctx.fillStyle = "rgba(255,255,255,0.16)"; rrect(q[1], by, bw, bh, bh / 2); ctx.fill();
@@ -1589,10 +1590,13 @@ async function scheduleReminders(ask) {
   try {
     let p = await ln.checkPermissions();
     if (p.display !== "granted") { if (!ask) return false; p = await ln.requestPermissions(); if (p.display !== "granted") return false; }
-    await ln.cancel({notifications: [{id: 101}, {id: 102}, {id: 103}, {id: 104}]});
+    await ln.cancel({notifications: [{id: 101}, {id: 102}, {id: 103}, {id: 104}, {id: 105}]});
     const now = Date.now(), list = [], rate = homeIncome(), tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(10, 0, 0, 0);
     if (rate > 0 && home.stored < rate * HOME_CAP_H - 1) list.push({id: 101, title: "Your aquarium is full", body: "Your fish earned a full tank of coins. Come collect them!", schedule: {at: new Date(now + Math.max(60000, (HOME_CAP_H - home.stored / rate) * 3600 * 1000))}});
-    list.push({id: 102, title: "Daily reward ready", body: "Keep your streak going and claim today's reward.", schedule: {at: dailyReady() ? new Date(now + 3600000) : tomorrow}});
+    list.push({id: 102, title: "Daily reward ready", body: streakRun() > 0 ? "Keep your " + streakRun() + "-day streak going and claim today's reward." : "Keep your streak going and claim today's reward.", schedule: {at: dailyReady() ? new Date(now + 3600000) : tomorrow}});
+    { const ev = new Date(); ev.setHours(20, 0, 0, 0); if (!dailyReady() || ev.getTime() < now + 60000) ev.setDate(ev.getDate() + 1);
+      const rn = dailyReady() ? streakRun() : (streak.run || 0);
+      if (rn >= 2) list.push({id: 105, title: "Your " + rn + "-day streak is at risk", body: "Claim today's reward before midnight to keep it alive.", schedule: {at: ev}}); }
     list.push({id: 103, title: "New daily quests", body: "Fresh quests are waiting for you at the water.", schedule: {at: new Date(Math.max(now + 60000, (qstart || now) + 86400000))}});
     list.push({id: 104, title: "The fish are biting", body: "Your rod misses you. Come back for a tournament or a shiny catch!", schedule: {at: new Date(now + 3 * 86400000)}});
     await ln.schedule({notifications: list});
@@ -1603,6 +1607,15 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 const DAILY = [["coins", 100], ["coins", 150], ["chum", 0], ["coins", 300], ["charm", 0], ["coins", 500], ["pearl", 1000]];
 function yesterday() { const d = new Date(Date.now() - 86400000); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 const dailyReady = () => streak.last !== today();
+const streakRun = () => (streak.last === today() || streak.last === yesterday()) ? (streak.run || 0) : 0;
+const STREAK_MS = [[3, 1], [10, 2], [14, 3], [30, 5], [60, 8], [100, 12]];
+const nextStreakMs = () => STREAK_MS.find(m => m[0] > streakRun()) || null;
+function drawFlame(x, y, sz) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(sz, sz);
+  ctx.fillStyle = "#ff7a1a"; ctx.beginPath(); ctx.moveTo(0, -12); ctx.bezierCurveTo(10, -3, 10, 8, 0, 11); ctx.bezierCurveTo(-10, 8, -10, -1, -3, -6); ctx.bezierCurveTo(-2, -2, 0, -4, 0, -12); ctx.fill();
+  ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.moveTo(0, -2); ctx.bezierCurveTo(5, 3, 5, 8, 0, 10); ctx.bezierCurveTo(-5, 8, -5, 3, 0, -2); ctx.fill();
+  ctx.restore();
+}
 const dailyDay = () => (streak.last === yesterday() ? streak.n % 7 : 0) + 1;
 const dailyCoins = v => Math.round(v * (1 + level() * 0.15) / 10) * 10;
 function claimDaily() {
@@ -1612,7 +1625,9 @@ function claimDaily() {
   else if (r[0] === "pearl") { coins += dailyCoins(r[1]); mats.pearl++; }
   else buffs[r[0]] = Math.max(Date.now(), buffs[r[0]] || 0) + (r[0] === "chum" ? 4 : 5) * 60000;
   if (day === 7) gems += 2;
-  streak = {last: today(), n: day}; SFX.level(); save();
+  const run = (streak.last === yesterday() ? (streak.run || streak.n || 0) : 0) + 1, ms = STREAK_MS.find(m => m[0] === run);
+  if (ms) { gems += ms[1]; setTimeout(() => say(run + "-day streak! +" + ms[1] + " gem" + (ms[1] > 1 ? "s" : "")), 1800); }
+  streak = {last: today(), n: day, run}; SFX.level(); save();
   say(r[0] === "chum" ? "Chum Bucket active!" : r[0] === "charm" ? "Lucky Charm active!" : "Daily reward claimed!");
   dailyOpen = false;
 }
@@ -1633,7 +1648,9 @@ function drawDaily() {
   ctx.fillStyle = "#06d6a0"; rrect(bx, by, bw, bh, bh / 2); ctx.fill();
   txt("Claim day " + day, W / 2, by + bh / 2 + 1, 20, "#0e2a3f", "center", 800);
   hits.push({x: bx, y: by, w: bw, h: bh, fn: claimDaily});
-  txt("Streak " + (day - 1) + " day" + (day === 2 ? "" : "s"), W / 2, 430 * u, 14, "#9be7b0", "center", 700);
+  const sr = streakRun(), nm = nextStreakMs();
+  drawFlame(W / 2 - 62 * u, 436 * u, 1.1 * u); txt(sr + " day streak", W / 2 + 8 * u, 437 * u, 16, "#ffd166", "center", 800);
+  if (nm) txt("Day " + nm[0] + " bonus: +" + nm[1] + " gem" + (nm[1] > 1 ? "s" : "") + ", " + (nm[0] - sr) + " to go", W / 2, 466 * u, 12, "#b9d6e8", "center", 600);
 }
 const TUT = [
   ["Cast", "Tap the water to cast near a fish shadow. Shadows bite much faster than empty water."],
