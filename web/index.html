@@ -1362,7 +1362,7 @@ const todayKey = () => new Date().toDateString();
 const adsAvailable = () => NATIVE() || TEST_MONEY();
 
 // ---- Game Center leaderboards (iPhone) ----
-const GC_IDS = {prestige: "tidebound_prestige", coins: "tidebound_coins", fish: "tidebound_biggest_fish"};
+const GC_IDS = {prestige: "tidebound_prestige", coins: "tidebound_coins", fish: "tidebound_biggest_fish", weekly: "tidebound_weekly"};
 let gcStatus = "off", gcAuthed = false, gcSent = {}, gcLast = 0, gcTried = false;
 const GCP = () => {
   if (!NATIVE()) return null; const c = CAPA(); let r = (c.Plugins && c.Plugins.GameCenter) || null;
@@ -1391,6 +1391,7 @@ function gcScores() {
   o[GC_IDS.prestige] = Math.floor(prestige || 0);
   o[GC_IDS.coins] = Math.floor(stats.earned || 0);
   o[GC_IDS.fish] = Math.round((stats.big || 0) * 100);
+  try { wkSync(); o[GC_IDS.weekly] = Math.floor((wk.prog && wk.prog.earn) || 0); } catch (e) {}
   return o;
 }
 function gcSubmit(force) {
