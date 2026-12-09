@@ -322,7 +322,7 @@ let stats = {catches: 0, snaps: 0, earned: 0, big: 0, shiny: 0, tours: 0}, ach =
 const PETS_IDS = ["cat", "pelican", "otter", "crab", "turtle", "dragon"];
 let counts = {}, setDone = {}, bookSel = null, workTab = 0, campOpen = false, campTab = 0, campMsg = "", wk = {id: -1, prog: {}, claimed: {}, defs: []}, pets = {}, petAct = "", boat = 0, hulls = [0], hull = 0, prestige = 0;
 let tokens = 0, vouchers = 0, duelWins = {}, evOwned = [], evBought = {}, aura = -1, evShopOpen = false, evMsg = "";
-let noAds = false, iapDone = [], adGift = "", gemShopOpen = false;
+let noAds = false, iapDone = [], adGift = "", invited = false, gemShopOpen = false;
 let gems = 0, guards = 0, respecTok = 0, bonusSp = 0, vaultOpen = false, vaultMsg = "", achCat = 0, guardUsed = false;
 let remindOn = true, rivalWins = {}, rivalCh = {};
 let wasEarly = null, unlockSaid = false, achOpen = false, achPage = 0, achMsg = "", dailyOpen = false, tutOpen = false, tutStep = 0;
@@ -357,7 +357,7 @@ try {
   if (s.pets && typeof s.pets === "object") { for (const p in s.pets) if (PETS_IDS.includes(p)) pets[p] = Math.max(1, Math.min(5, Math.floor(+s.pets[p]) || 1)); }
   petAct = pets[s.petAct] ? s.petAct : ""; boat = Math.max(0, Math.min(4, Math.floor(+s.boat) || 0));
   if (Array.isArray(s.hulls)) hulls = s.hulls.filter(x => x >= 0 && x < 6); if (!hulls.includes(0)) hulls.push(0); hull = hulls.includes(s.hull) ? s.hull : 0; prestige = Math.max(0, Math.floor(+s.prestige) || 0);
-  noAds = s.noAds === true; if (Array.isArray(s.iapDone)) iapDone = s.iapDone.filter(x => typeof x === "string").slice(-300); adGift = typeof s.adGift === "string" ? s.adGift : "";
+  noAds = s.noAds === true; if (Array.isArray(s.iapDone)) iapDone = s.iapDone.filter(x => typeof x === "string").slice(-300); adGift = typeof s.adGift === "string" ? s.adGift : ""; invited = s.invited === true;
   remindOn = s.remindOn !== false; vibOn = s.vibOn !== false; seenTut = !!s.seenTut;
   if (s.mats && typeof s.mats === "object") for (const k in mats) mats[k] = Math.max(0, Math.floor(+s.mats[k]) || 0);
   if (s.look && typeof s.look === "object") for (const k in look) look[k] = Math.max(0, Math.floor(+s.look[k]) || 0);
@@ -375,7 +375,7 @@ try {
     if (s.eq && GEAR[k][s.eq[k]] && owned[k].includes(s.eq[k])) eq[k] = s.eq[k];
   }
 } catch (e) {}
-function save() { try { if (gcAuthed) gcSubmit(); } catch (e) {} try { localStorage.setItem("tidebound.save", JSON.stringify({coins: coins + (pend ? pend.gain : 0), best, owned, eq, maps: mapsUnlocked, mapIdx, xp, quests, qday, muted, story, qstart, home, skills, buffs, trophies, tWins, look, ownedLook, mats, stats, ach, streak, vibOn, seenTut, remindOn, rivalWins, rivalCh, gems, guards, respecTok, bonusSp, tokens, vouchers, duelWins, evOwned, evBought, aura, counts, setDone, wk, pets, petAct, boat, hulls, hull, prestige, noAds, iapDone, adGift})); } catch (e) {} }
+function save() { try { if (gcAuthed) gcSubmit(); } catch (e) {} try { localStorage.setItem("tidebound.save", JSON.stringify({coins: coins + (pend ? pend.gain : 0), best, owned, eq, maps: mapsUnlocked, mapIdx, xp, quests, qday, muted, story, qstart, home, skills, buffs, trophies, tWins, look, ownedLook, mats, stats, ach, streak, vibOn, seenTut, remindOn, rivalWins, rivalCh, gems, guards, respecTok, bonusSp, tokens, vouchers, duelWins, evOwned, evBought, aura, counts, setDone, wk, pets, petAct, boat, hulls, hull, prestige, noAds, iapDone, adGift, invited})); } catch (e) {} }
 
 // ---------- Shop state ----------
 let mapPage = 0, bookMap = 0;
@@ -1541,6 +1541,15 @@ function adGiftClaim() {
   if (!adsAvailable()) { moneyMsg = "Gifts are available in the mobile app"; return; }
   showRewardAd(() => { adGift = todayKey(); gems += 1; moneyMsg = "+1 gem. See you tomorrow!"; SFX.level(); save(); });
 }
+async function inviteFriend() {
+  const text = "I'm playing Tidebound: Fishing Quest, a cozy fishing game. Free on the App Store, come fish with me!", url = "https://apps.apple.com/app/tidebound-fishing-quest/id6828182473";
+  if (!navigator.share) { moneyMsg = "Sharing is available in the mobile app"; return; }
+  try {
+    await navigator.share({title: "Tidebound: Fishing Quest", text, url});
+    if (!invited) { invited = true; gems += 2; moneyMsg = "Thanks for sharing! +2 gems"; SFX.level(); save(); }
+    else moneyMsg = "Thanks for sharing!";
+  } catch (e) { /* cancelled */ }
+}
 function drawGemShop() {
   overlayHeader("Get Gems");
   const m = 20 * u, w = W - m * 2;
@@ -1560,7 +1569,8 @@ function drawGemShop() {
   row(4, "Remove ads", "One-time. Free x2 bonus, no ads", noAds ? "Owned" : priceOf(NOADS_ID, "3.99"), !noAds, () => buyProduct(NA), true);
   const gifted = adGift === todayKey();
   row(5, "Daily gift", noAds ? "Free +1 gem every day" : "Watch an ad for +1 gem, once a day", gifted ? "Tomorrow" : (noAds ? "Claim" : "Watch ad"), !gifted, adGiftClaim, true);
-  const ry = 88 * u + 6 * 66 * u + 4 * u, rw = 150 * u, rh = 30 * u, rx = m;
+  row(6, "Invite a friend", invited ? "Thanks for spreading the word" : "Share the game, get +2 gems once", invited ? "Share" : "+2 gems", true, inviteFriend, !invited);
+  const ry = 88 * u + 7 * 66 * u + 4 * u, rw = 150 * u, rh = 30 * u, rx = m;
   ctx.strokeStyle = "rgba(255,255,255,0.35)"; ctx.lineWidth = 1.5; rrect(rx, ry, rw, rh, rh / 2); ctx.stroke();
   txt("Restore purchases", rx + rw / 2, ry + rh / 2 + 1, 12, "#cfe0ff", "center", 700);
   hits.push({x: rx, y: ry, w: rw, h: rh, fn: restoreBuys});
